@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Who's the Spy</title>
+<style>
+    body { font-family: Arial, sans-serif; margin: 30px; text-align: center; background-color: antiquewhite;}
+    #nameInputs, #game, #result { display: none; margin-top: 20px; }
+    button { padding: 10px 20px; margin: 10px; font-size: 16px; cursor: pointer; }
+    input { padding: 8px; font-size: 16px; margin: 5px; }
+    select { padding: 8px; font-size: 16px; margin: 5px; }
+    /* New styles for info button and modal */
+    #infoBtn {
+        position: fixed;
+        top: 15px;
+        right: 15px;
+        background: #333;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 32px;
+        height: 32px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    #howToModal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0; top: 0;
+        width: 100%; height: 100%;
+        background: rgba(0,0,0,0.5);
+    }
+    #howToContent {
+        background: white;
+        color: black;
+        width: 80%;
+        max-width: 500px;
+        margin: 100px auto;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: left;
+    }
+    #howToContent h2 { text-align: center; }
+    #closeHowTo {
+        background: #333;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        float: right;
+        cursor: pointer;
+    }
+</style>
+</head>
+<body>
+
+<h1>Who's the Spy</h1>
+
+<!-- Info button -->
+<button id="infoBtn" onclick="openHowTo()">i</button>
+
+<!-- How-to modal -->
+<div id="howToModal">
+  <div id="howToContent">
+    <button id="closeHowTo" onclick="closeHowTo()">Close</button>
+    <h2>How to Play</h2>
+    <ol>
+      <li>Enter the number of players (minimum 3).</li>
+      <li>Enter each player's name and start the game.</li>
+      <li>Each player secretly clicks "My Word" to see their word.</li>
+      <li>All players get the same word except one spy who gets a different word.</li>
+      <li>Players discuss and try to guess the spy!</li>
+      <li>Use "Guess" to accuse someone, or "Reveal" to see who the spy was.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- Step 1: Number of players -->
+<div id="setup">
+    <label>Number of players: </label>
+    <input type="number" id="numPlayers" min="3" max="20" value="4">
+    <button onclick="createNameInputs()">Next</button>
+</div>
+
+<!-- Step 2: Player names input -->
+<div id="nameInputs">
+    <h2>Enter player names</h2>
+    <div id="playersList"></div>
+    <button onclick="startGame()">Start Game</button>
+</div>
+
+<!-- Step 3: Game phase -->
+<div id="game">
+    <p id="playerInfo"></p>
+    <button onclick="showWord()">My Word</button>
+    <p id="wordDisplay" style="font-size:24px;font-weight:bold;"></p>
+</div>
+
+<!-- Step 4: Result phase -->
+<div id="result">
+    <h2>Guess the Spy!</h2>
+    <select id="guessSelect"></select>
+    <button onclick="makeGuess()">Guess</button>
+    <button onclick="revealSpy()">Reveal</button>
+    <p id="outcome"></p>
+</div>
+
+<script>
+const categories = {
+      fruits: ["apple - 🍎", "banana - 🍌", "mango - 🥭", "grape - 🍇"],
+      animals: ["cat - 🐱", "dog - 🐶", "lion - 🦁", "zebra - 🦓"],
+      places: ["Saudi Arabia - ☪", "Pakistan - ☪️", "India - 🧡🤍💚", "China - ⛩️"],
+      foods: ["pizza - 🍕", "burger - 🍔", "pasta - 🍝", "sushi - 🍣"]
+    };
+
+let numPlayers, playerNames = [], currentPlayer, spyIndex, commonWord, spyWord;
+
+function createNameInputs() {
+    numPlayers = parseInt(document.getElementById('numPlayers').value);
+    if (isNaN(numPlayers) || numPlayers < 3) {
+        alert("Minimum 3 players required!");
+        return;
+    }
+
+    document.getElementById("setup").style.display = "none";
+    document.getElementById("nameInputs").style.display = "block";
+    const playersList = document.getElementById("playersList");
+    playersList.innerHTML = "";
+
+    for (let i = 0; i < numPlayers; i++) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.placeholder = `Player ${i+1} name`;
+        input.id = `playerName${i}`;
+        playersList.appendChild(input);
+        playersList.appendChild(document.createElement("br"));
+    }
+}
+
+function startGame() {
+    playerNames = [];
+    for (let i = 0; i < numPlayers; i++) {
+        const name = document.getElementById(`playerName${i}`).value.trim();
+        if (!name) {
+            alert(`Enter name for player ${i+1}!`);
+            return;
+        }
+        playerNames.push(name);
+    }
+
+    // pick random category
+    const keys = Object.keys(categories);
+    const category = keys[Math.floor(Math.random() * keys.length)];
+    const words = categories[category];
+
+    // pick common and spy word
+    const word1 = words[Math.floor(Math.random() * words.length)];
+    let word2 = word1;
+    while (word2 === word1) {
+        word2 = words[Math.floor(Math.random() * words.length)];
+    }
+
+    commonWord = word1;
+    spyWord = word2;
+
+    // pick spy index
+    spyIndex = Math.floor(Math.random() * numPlayers); // 0-based
+
+    currentPlayer = 0;
+    document.getElementById("nameInputs").style.display = "none";
+    document.getElementById("game").style.display = "block";
+    document.getElementById("playerInfo").innerText = 
+        `${playerNames[currentPlayer]}, click "My Word" to see your word.`;
+}
+
+function showWord() {
+    const wordDisplay = document.getElementById("wordDisplay");
+
+    // assign spy word to spyIndex
+    if (currentPlayer === spyIndex) {
+        wordDisplay.innerText = spyWord;
+    } else {
+        wordDisplay.innerText = commonWord;
+    }
+
+    // hide after 2 seconds and move to next player
+    setTimeout(() => {
+        wordDisplay.innerText = "";
+        currentPlayer++;
+        if (currentPlayer < numPlayers) {
+            document.getElementById("playerInfo").innerText = 
+                `${playerNames[currentPlayer]}, click "My Word" to see your word.`;
+        } else {
+            // game words done
+            document.getElementById("game").style.display = "none";
+            document.getElementById("result").style.display = "block";
+
+            // fill dropdown with names
+            const guessSelect = document.getElementById("guessSelect");
+            guessSelect.innerHTML = "";
+            playerNames.forEach((name) => {
+                const option = document.createElement("option");
+                option.value = name;
+                option.textContent = name;
+                guessSelect.appendChild(option);
+            });
+        }
+    }, 1000);
+}
+
+function makeGuess() {
+    const guessName = document.getElementById("guessSelect").value;
+    if (guessName === playerNames[spyIndex]) {
+        document.getElementById("outcome").style.color =  "green";
+        document.getElementById("outcome").innerText = 
+            "🏆Correct! Players win!🤵";
+    } else {
+        document.getElementById("outcome").style.color =  "red";
+        document.getElementById("outcome").innerText = 
+            `❌Wrong! ${guessName} is not the spy. \n ${guessName} Eliminated!! `;
+    }
+}
+
+function revealSpy() {
+    document.getElementById("outcome").innerText = 
+        `🕵🏻‍♂️ Spy was ${playerNames[spyIndex]}. Spy wins!`;
+}
+
+// New functions for modal
+function openHowTo() {
+    document.getElementById("howToModal").style.display = "block";
+}
+function closeHowTo() {
+    document.getElementById("howToModal").style.display = "none";
+}
+</script>
+
+</body>
+</html>
